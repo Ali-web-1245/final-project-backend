@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SaleStatus {
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  shop         Shop?
+}
+
+model Shop {
+  id           String        @id @default(cuid())
+  userId       String        @unique
+  ownerName    String
+  shopName     String
+  phone        String
+  businessType String
+  address      String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customers    Customer[]
+  transactions Transaction[]
+  sales        Sale[]
+  expenses     Expense[]
+  products     Product[]
+  categories   Category[]
+
+  @@index([userId])
+}
+
+model Customer {
+  id           String        @id @default(cuid())
+  shopId       String
+  name         String
+  phone        String
+  email        String?
+  address      String?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  sales        Sale[]
+
+  @@index([shopId])
+  @@index([shopId, name])
+  @@index([shopId, phone])
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  shopId      String
+  customerId  String
+  type        TransactionType
+  amount      Decimal         @db.Decimal(12, 2)
+  note        String?
+  reference   String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  shop        Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer    Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@index([customerId])
+  @@index([shopId, createdAt])
+}
+
+enum TransactionType {
+  CREDIT
+  PAYMENT
+}
+
+model Sale {
+  id            String     @id @default(cuid())
+  shopId        String
+  customerId    String?
+  invoiceNumber String
+  totalAmount   Decimal    @db.Decimal(12, 2)
+  discount      Decimal    @default(0) @db.Decimal(12, 2)
+  netAmount     Decimal    @db.Decimal(12, 2)
+  paidAmount    Decimal    @default(0) @db.Decimal(12, 2)
+  dueAmount     Decimal    @default(0) @db.Decimal(12, 2)
+  status        SaleStatus @default(COMPLETED)
+  note          String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  shop          Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer      Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items         SaleItem[]
+
+  @@unique([shopId, invoiceNumber])
+  @@index([shopId])
+  @@index([shopId, createdAt])
+}
+
+model SaleItem {
+  id        String  @id @default(cuid())
+  saleId    String
+  productId String?
+  name      String
+  quantity  Int
+  unitPrice Decimal @db.Decimal(12, 2)
+  total     Decimal @db.Decimal(12, 2)
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([saleId])
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  shopId    String
+  category  String
+  amount    Decimal  @db.Decimal(12, 2)
+  note      String?
+  expenseDate DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@index([shopId, expenseDate])
+  @@index([shopId, category])
+}
+
+model Product {
+  id         String    @id @default(cuid())
+  shopId     String
+  categoryId String?
+  name       String
+  sku        String?
+  price      Decimal   @db.Decimal(12, 2)
+  costPrice  Decimal?  @db.Decimal(12, 2)
+  quantity   Int       @default(0)
+  lowStockThreshold Int @default(5)
+  unit       String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  shop       Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  saleItems  SaleItem[]
+
+  @@index([shopId])
+  @@index([shopId, name])
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  shopId    String
+  name      String
+  type      String    @default("PRODUCT")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  products  Product[]
+
+  @@unique([shopId, name, type])
+  @@index([shopId])
+}
