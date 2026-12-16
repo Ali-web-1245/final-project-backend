@@ -20,3 +20,14 @@ export const createSaleSchema = z.object({
 export const saleIdSchema = z.object({
   params: z.object({ id: z.string().min(1) }),
 });
+
+export const recordPaymentSchema = z.object({
+  params: z.object({ id: z.string().min(1) }),
+  body: z.object({
+    amount: z.number().positive(),
+    method: z.enum(["CASH", "BANK", "CARD", "MOBILE", "OTHER"]).optional(),
+    note: z.string().max(500).optional().nullable(),
+    paidAt: z.string().datetime().optional(),
+    idempotencyKey: z.string().max(120).optional().nullable(),
+  }),
+});

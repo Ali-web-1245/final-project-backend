@@ -10,7 +10,8 @@ export const dashboardService = {
 
     const [
       todaySales, todayExpenses, totalCustomers, totalTransactions,
-      creditAgg, paymentAgg, recentTransactions, weeklySales, monthlySales, recentSales
+      creditAgg, paymentAgg, recentTransactions, weeklySales, monthlySales, recentSales,
+      todayPayments, monthPayments
     ] = await Promise.all([
       prisma.sale.aggregate({ where: { shopId, status: "COMPLETED", createdAt: { gte: startOfDay } }, _sum: { netAmount: true }, _count: true }),
       prisma.expense.aggregate({ where: { shopId, expenseDate: { gte: startOfDay } }, _sum: { amount: true }, _count: true }),
@@ -33,6 +34,8 @@ export const dashboardService = {
         select: { createdAt: true, netAmount: true },
       }),
       prisma.sale.findMany({ where: { shopId }, orderBy: { createdAt: "desc" }, take: 5, include: { customer: { select: { id: true, name: true } } } }),
+      prisma.payment.aggregate({ where: { shopId, paidAt: { gte: startOfDay } }, _sum: { amount: true }, _count: true }),
+      prisma.payment.aggregate({ where: { shopId, paidAt: { gte: startOfMonth } }, _sum: { amount: true }, _count: true }),
     ]);
 
     const totalCredit = toMoney(creditAgg._sum.amount as any ?? 0);
@@ -63,9 +66,15 @@ export const dashboardService = {
       today: {
         salesTotal: toMoney(todaySales._sum.netAmount as any ?? 0),
         salesCount: todaySales._count,
+        paymentsReceived: toMoney(todayPayments._sum.amount as any ?? 0),
+        paymentsCount: todayPayments._count,
         expensesTotal: toMoney(todayExpenses._sum.amount as any ?? 0),
         expensesCount: todayExpenses._count,
         net: toMoney(toMoney(todaySales._sum.netAmount as any ?? 0) - toMoney(todayExpenses._sum.amount as any ?? 0)),
+      },
+      month: {
+        paymentsReceived: toMoney(monthPayments._sum.amount as any ?? 0),
+        paymentsCount: monthPayments._count,
       },
       totals: {
         customers: totalCustomers,

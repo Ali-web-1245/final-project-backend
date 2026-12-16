@@ -20,4 +20,10 @@ export const saleController = {
     try { return ok(res, await saleService.summary(req.user!.shopId!)); }
     catch (e) { next(e); }
   },
+  async recordPayment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await saleService.recordPayment(req.user!.shopId!, req.params.id, req.body);
+      return ok(res, result, result.idempotent ? "Payment already recorded (idempotent)" : "Payment recorded");
+    } catch (e) { next(e); }
+  },
 };
