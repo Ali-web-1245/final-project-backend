@@ -12,13 +12,19 @@ import dashboardRoutes from "./routes/dashboard.routes";
 import productRoutes from "./routes/product.routes";
 import reportRoutes from "./routes/report.routes";
 import aiRoutes from "./routes/ai.routes";
+import paymentRequestRoutes from "./routes/paymentRequest.routes";
 import { errorHandler } from "./middleware/errorHandler";
 
 export const createApp = () => {
   const app = express();
   app.use(helmet());
   app.use(cors());
-  app.use(express.json());
+  app.use(express.json({
+    verify: (req: any, _res, buf) => {
+      // Preserve raw body for webhook signature verification (e.g. Safepay HMAC).
+      req.rawBody = buf;
+    },
+  }));
   app.use(morgan("dev"));
 
   app.get("/api/health", (_req, res) => {
@@ -35,6 +41,7 @@ export const createApp = () => {
   app.use("/api/products", productRoutes);
   app.use("/api/reports", reportRoutes);
   app.use("/api/ai", aiRoutes);
+  app.use("/api/payment-requests", paymentRequestRoutes);
 
   app.use((req, res) => {
     res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.path}` });

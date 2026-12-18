@@ -24,6 +24,19 @@ enum PaymentMethod {
   CARD
   MOBILE
   OTHER
+  ONLINE
+}
+
+enum PaymentRequestStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentGateway {
+  SAFEPAY
 }
 
 model User {
@@ -38,41 +51,43 @@ model User {
 }
 
 model Shop {
-  id           String        @id @default(cuid())
-  userId       String        @unique
-  ownerName    String
-  shopName     String
-  phone        String
-  businessType String
-  address      String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  customers    Customer[]
-  transactions Transaction[]
-  sales        Sale[]
-  expenses     Expense[]
-  products     Product[]
-  categories   Category[]
-  payments     Payment[]
+  id              String           @id @default(cuid())
+  userId          String           @unique
+  ownerName       String
+  shopName        String
+  phone           String
+  businessType    String
+  address         String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customers       Customer[]
+  transactions    Transaction[]
+  sales           Sale[]
+  expenses        Expense[]
+  products        Product[]
+  categories      Category[]
+  payments        Payment[]
+  paymentRequests PaymentRequest[]
 
   @@index([userId])
 }
 
 model Customer {
-  id           String        @id @default(cuid())
-  shopId       String
-  name         String
-  phone        String
-  email        String?
-  address      String?
-  notes        String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
-  sales        Sale[]
-  payments     Payment[]
+  id              String           @id @default(cuid())
+  shopId          String
+  name            String
+  phone           String
+  email           String?
+  address         String?
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  shop            Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  transactions    Transaction[]
+  sales           Sale[]
+  payments        Payment[]
+  paymentRequests PaymentRequest[]
 
   @@index([shopId])
   @@index([shopId, name])
@@ -103,24 +118,25 @@ enum TransactionType {
 }
 
 model Sale {
-  id            String        @id @default(cuid())
-  shopId        String
-  customerId    String?
-  invoiceNumber String
-  totalAmount   Decimal       @db.Decimal(12, 2)
-  discount      Decimal       @default(0) @db.Decimal(12, 2)
-  netAmount     Decimal       @db.Decimal(12, 2)
-  paidAmount    Decimal       @default(0) @db.Decimal(12, 2)
-  dueAmount     Decimal       @default(0) @db.Decimal(12, 2)
-  status        SaleStatus    @default(COMPLETED)
-  paymentStatus PaymentStatus @default(UNPAID)
-  note          String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  shop          Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  customer      Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  items         SaleItem[]
-  payments      Payment[]
+  id              String           @id @default(cuid())
+  shopId          String
+  customerId      String?
+  invoiceNumber   String
+  totalAmount     Decimal          @db.Decimal(12, 2)
+  discount        Decimal          @default(0) @db.Decimal(12, 2)
+  netAmount       Decimal          @db.Decimal(12, 2)
+  paidAmount      Decimal          @default(0) @db.Decimal(12, 2)
+  dueAmount       Decimal          @default(0) @db.Decimal(12, 2)
+  status          SaleStatus       @default(COMPLETED)
+  paymentStatus   PaymentStatus    @default(UNPAID)
+  note            String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  shop            Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items           SaleItem[]
+  payments        Payment[]
+  paymentRequests PaymentRequest[]
 
   @@unique([shopId, invoiceNumber])
   @@index([shopId])
@@ -143,21 +159,23 @@ model SaleItem {
 }
 
 model Payment {
-  id             String        @id @default(cuid())
-  shopId         String
-  saleId         String
-  customerId     String?
-  amount         Decimal       @db.Decimal(12, 2)
-  method         PaymentMethod @default(CASH)
-  note           String?
-  reference      String?
-  idempotencyKey String?
-  paidAt         DateTime      @default(now())
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  shop           Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  sale           Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  id               String          @id @default(cuid())
+  shopId           String
+  saleId           String
+  customerId       String?
+  paymentRequestId String?         @unique
+  amount           Decimal         @db.Decimal(12, 2)
+  method           PaymentMethod   @default(CASH)
+  note             String?
+  reference        String?
+  idempotencyKey   String?
+  paidAt           DateTime        @default(now())
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  shop             Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  sale             Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  customer         Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  paymentRequest   PaymentRequest? @relation(fields: [paymentRequestId], references: [id], onDelete: SetNull)
 
   @@unique([shopId, idempotencyKey])
   @@index([shopId])
@@ -215,4 +233,42 @@ model Category {
 
   @@unique([shopId, name, type])
   @@index([shopId])
+}
+
+model PaymentRequest {
+  id                   String               @id @default(cuid())
+  shopId               String
+  saleId               String
+  customerId           String?
+  gateway              PaymentGateway       @default(SAFEPAY)
+  status               PaymentRequestStatus @default(PENDING)
+  amount               Decimal              @db.Decimal(12, 2)
+  currency             String               @default("PKR")
+  localReference       String               @unique
+  gatewayTrackerToken  String?              @unique
+  checkoutUrl          String?
+  gatewayIntent        String?
+  gatewayMode          String?
+  gatewayState         String?
+  signatureVerifiedAt  DateTime?
+  lastVerifiedAt       DateTime?
+  paidAt               DateTime?
+  failedAt             DateTime?
+  expiredAt            DateTime?
+  lastWebhookEventType String?
+  lastWebhookEventId   String?              @unique
+  lastWebhookPayload   Json?
+  metadata             Json?
+  failureReason        String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  shop                 Shop                 @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  sale                 Sale                 @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  customer             Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  payment              Payment?
+
+  @@index([shopId])
+  @@index([saleId])
+  @@index([shopId, status])
+  @@index([shopId, createdAt])
 }
